@@ -353,69 +353,144 @@ lights.addEventListener('keydown', (event) => {
 });
 lights.addEventListener('pointerdown', (event) => react(event.timeStamp));
 
-// Hand cricket, from CodesForFun/Python/Games: both sides show a number from 1 to 6.
-// If they match, the batter is out; if not, the batter scores the number they showed.
+// Hand cricket, from CodesForFun/Python/Games. The toss is odd or even: each side shows
+// a number from 1 to 6 and the total decides it. The winner picks bat or bowl and the
+// number of wickets. Then on every ball both sides show a number: if they match, a wicket
+// falls; if not, the batter scores the number they showed.
 
 const cricket = document.getElementById('cricket');
 const scoreLine = cricket.querySelector('.score');
 const umpire = cricket.querySelector('.umpire');
 const hands = [...cricket.querySelectorAll('.hands strong')];
-const shots = [...cricket.querySelectorAll('.shots button')];
-let batting = true;
-let playing = false;
-let mine = 0;
-let theirs = 0;
+const shots = cricket.querySelector('.shots');
+const NUMBERS = [1, 2, 3, 4, 5, 6];
+const pickNumber = (most) => 1 + Math.floor(Math.random() * most);
+const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
+let wickets = 1;
+let chasing = false;   // false in the first innings, true in the second
+let batter = null;
+let bowler = null;
+let you = null;
+let computer = null;
 
-function startMatch() {
-  batting = true;
-  playing = true;
-  mine = 0;
-  theirs = 0;
-  offer('');
-  shots.forEach((shot) => { shot.disabled = false; });
-  hands.forEach((hand) => { hand.textContent = '?'; });
-  scoreLine.textContent = 'You’re batting: 0';
-  umpire.textContent = 'Pick a number to score that many runs. If the computer picks the same one, you’re out.';
-  shots[0].focus();
+function showHands(mine, theirs) {
+  hands[0].textContent = mine;
+  hands[1].textContent = theirs;
 }
 
-function endMatch(result) {
-  playing = false;
-  scoreLine.textContent = `You ${mine}, computer ${theirs}`;
-  umpire.textContent = result;
-  shots.forEach((shot) => { shot.disabled = true; });
+// Put a row of buttons on screen; `choose` gets the label that was pressed
+function choices(labels, choose) {
+  shots.dataset.count = labels.length;
+  shots.replaceChildren(...labels.map((label) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = label;
+    button.addEventListener('click', () => choose(label));
+    return button;
+  }));
+  shots.firstElementChild.focus();
+}
+
+function startToss() {
+  offer('');
+  showHands('?', '?');
+  scoreLine.textContent = 'The toss';
+  umpire.textContent = 'You and the computer each show a number. Will the total be odd or even?';
+  choices(['Odd', 'Even'], (call) => {
+    umpire.textContent = `You called ${call.toLowerCase()}. Now show a number.`;
+    choices(NUMBERS, (mine) => finishToss(call, mine));
+  });
+}
+
+function finishToss(call, mine) {
+  const theirs = pickNumber(6);
+  const total = mine + theirs;
+  const result = total % 2 ? 'Odd' : 'Even';
+  showHands(mine, theirs);
+  const news = `${mine} and ${theirs} make ${total}, ${result.toLowerCase()}.`;
+  if (call === result) {
+    scoreLine.textContent = 'You won the toss';
+    umpire.textContent = `${news} Will you bat or bowl first?`;
+    choices(['Bat', 'Bowl'], (choice) => {
+      umpire.textContent = `${choice === 'Bat' ? 'Batting' : 'Bowling'} first. How many wickets?`;
+      choices([1, 2, 3, 4, 5, 6, 7, 8, 9, 10], (count) => startMatch(choice === 'Bat', count));
+    });
+  } else {
+    const youBat = Math.random() < 0.5;
+    const count = pickNumber(5);
+    scoreLine.textContent = 'The computer won the toss';
+    umpire.textContent = `${news} It chose to ${youBat ? 'bowl' : 'bat'} first, for ${plural(count, 'wicket')} each.`;
+    choices(['Start'], () => startMatch(youBat, count));
+  }
+}
+
+function startMatch(youBat, count) {
+  wickets = count;
+  chasing = false;
+  you = { runs: 0, out: 0 };
+  computer = { runs: 0, out: 0 };
+  batter = youBat ? you : computer;
+  bowler = youBat ? computer : you;
+  showHands('?', '?');
+  umpire.textContent = youBat ? 'Show a number to score that many runs. If the computer shows the same one, you lose a wicket.'
+    : 'Show a number to bowl. Match the computer’s number to take a wicket.';
+  showScore();
+  choices(NUMBERS, play);
+}
+
+function showScore() {
+  const who = batter === you ? 'You’re batting' : 'Computer’s batting';
+  const target = chasing ? `, needs ${bowler.runs + 1}` : '';
+  scoreLine.textContent = `${who}: ${batter.runs} for ${batter.out}${batter === you ? target.replace('needs', 'you need') : target}`;
+}
+
+function endMatch(call) {
+  const chaserWon = batter.runs > bowler.runs;
+  const winner = chaserWon ? batter : bowler;
+  const margin = chaserWon ? plural(wickets - batter.out, 'wicket') : plural(bowler.runs - batter.runs, 'run');
+  const result = batter.runs === bowler.runs ? 'Scores are tied.'
+    : `${winner === you ? 'You' : 'The computer'} won by ${margin}.`;
+  scoreLine.textContent = `You ${you.runs}, computer ${computer.runs}`;
+  umpire.textContent = `${call} ${result}`;
+  shots.querySelectorAll('button').forEach((shot) => { shot.disabled = true; });
   offer('Play again');
   again.focus();
 }
 
-function play(pick) {
-  if (!playing) return;
-  const computer = 1 + Math.floor(Math.random() * 6);
-  const runs = batting ? pick : computer;
-  hands[0].textContent = pick;
-  hands[1].textContent = computer;
-  if (pick === computer) {
-    if (batting) {
-      batting = false;
-      scoreLine.textContent = `Computer’s batting: 0, needs ${mine + 1}`;
-      umpire.textContent = `Got ’em! You’re out for ${mine}. Now you bowl: match the computer’s number to get it out.`;
-    } else if (theirs === mine) endMatch('Got ’em! Scores are tied.');
-    else endMatch(`Got ’em! You won by ${mine - theirs} ${mine - theirs === 1 ? 'run' : 'runs'}.`);
+function play(mine) {
+  const theirs = pickNumber(6);
+  const yourBall = batter === you;
+  const runs = yourBall ? mine : theirs;
+  let call = 'Got ’em!';
+  showHands(mine, theirs);
+  if (mine === theirs) {
+    batter.out += 1;
+    const left = wickets - batter.out;
+    if (left) call += ` ${yourBall ? 'You have' : 'The computer has'} ${plural(left, 'wicket')} left.`;
+  } else {
+    batter.runs += runs;
+    call = runs === 5 ? 'Oh no, an overthrow! 5 runs.'
+      : runs === 4 || runs === 6 ? `${yourBall ? 'You hit' : 'It hits'} a ${runs}!`
+        : `${yourBall ? 'You take' : 'It takes'} a quick ${runs}.`;
+  }
+  const allOut = batter.out === wickets;
+  if (chasing && (allOut || batter.runs > bowler.runs)) {
+    endMatch(call);
     return;
   }
-  if (batting) mine += runs;
-  else theirs += runs;
-  const call = runs === 5 ? 'Oh no, an overthrow! 5 runs.'
-    : runs === 4 || runs === 6 ? `${batting ? 'You hit' : 'It hits'} a ${runs}!`
-      : `${batting ? 'You take' : 'It takes'} a quick ${runs}.`;
-  scoreLine.textContent = batting ? `You’re batting: ${mine}` : `Computer’s batting: ${theirs}, needs ${mine + 1}`;
-  if (theirs > mine) endMatch(`${call} The computer won.`);
-  else umpire.textContent = call;
+  if (allOut) {
+    call += yourBall ? ` You’re all out for ${batter.runs}. Now you bowl: match its number to take a wicket.`
+      : ` It’s all out for ${batter.runs}. Now you bat.`;
+    chasing = true;
+    [batter, bowler] = [bowler, batter];
+  }
+  umpire.textContent = call;
+  showScore();
 }
 
-shots.forEach((shot, index) => shot.addEventListener('click', () => play(index + 1)));
 arcade.addEventListener('keydown', (event) => {
-  if (isOpen('cricket') && !event.repeat && /^[1-6]$/.test(event.key)) play(Number(event.key));
+  if (!isOpen('cricket') || event.repeat || !/^[1-9]$/.test(event.key)) return;
+  [...shots.children].find((shot) => shot.textContent === event.key)?.click();
 });
 
 // Kolams, from CodesForFun/Python/Turtles, redrawn stroke by stroke with a small
@@ -544,7 +619,7 @@ function startKolam() {
 }
 new ResizeObserver(() => { frame = requestAnimationFrame(paintKolam); }).observe(cloth);
 
-const START = { lights: startLights, cricket: startMatch, kolam: startKolam };
+const START = { lights: startLights, cricket: startToss, kolam: startKolam };
 
 function show(name) {
   stopLights();
