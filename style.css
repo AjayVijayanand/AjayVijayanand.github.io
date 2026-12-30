@@ -248,12 +248,14 @@ summary { width: fit-content; color: var(--blue); font-weight: 600; cursor: poin
 .verdict:has(strong) { align-self: center; }
 .verdict:empty { display: none; }
 .verdict strong { display: block; color: var(--blue); font-size: clamp(3rem, 10vw, 7rem); font-weight: 700; font-stretch: 125%; line-height: 1; letter-spacing: -0.03em; }
-#cricket { place-self: center; width: min(44rem, 100vw - 2.5rem); max-height: 100%; overflow-y: auto; padding: 4px; text-align: center; }
+#cricket { place-self: center; width: min(44rem, 100vw - 2.5rem); max-height: 100%; overflow-y: auto; padding: 8px; text-align: center; }
 .score { margin-top: 0.5rem; color: var(--green); font-size: 1.35rem; font-weight: 600; }
 .hands { display: grid; grid-template-columns: 1fr 1fr; margin-top: clamp(1rem, 4vh, 2.5rem); font-size: 1.25rem; font-weight: 600; }
 .hands strong { display: block; font-size: min(24vh, 28vw, 13rem); font-weight: 700; font-stretch: 125%; line-height: 1; }
 .umpire { display: grid; align-content: center; min-height: 4.8em; margin-block: 0.5rem; font-size: 1.25rem; text-wrap: balance; }
-.shots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; }
+.shots { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.5rem; min-height: 3.5rem; align-content: start; }
+.shots[data-count='1'], .shots[data-count='2'] { grid-template-columns: repeat(auto-fit, minmax(0, 10rem)); justify-content: center; }
+.shots[data-count='10'] { grid-template-columns: repeat(10, minmax(0, 1fr)); }
 .shots button { padding: 0.6rem 0 0.5rem; border: 2px solid var(--green); border-radius: 99px; background: var(--green); color: var(--ink); font-size: 1.35rem; font-weight: 700; }
 .shots button:hover { background: var(--paper); border-color: var(--paper); }
 .shots button:disabled { opacity: 0.35; }
@@ -287,6 +289,7 @@ summary { width: fit-content; color: var(--blue); font-weight: 600; cursor: poin
 }
 
 @media (max-width: 560px) {
+    .shots[data-count='10'] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
     .build, .build-notes { grid-template-columns: minmax(0, 1fr); }
     .photos-banner { height: 20rem; }
     .on-picture p { max-width: 14rem; font-size: 1.05rem; line-height: 1.35; }
@@ -315,7 +318,8 @@ summary { width: fit-content; color: var(--blue); font-weight: 600; cursor: poin
 .with-touch { display: none; }
 @media (max-height: 560px) {
     #cricket h2, #cricket .source { display: none; }
-    .umpire { min-height: 3em; }
+    .umpire { min-height: 3em; margin-block: 0; }
+    .hands { margin-top: 0.5rem; }
 }
 
 @media (hover: none) {
