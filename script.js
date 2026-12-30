@@ -417,7 +417,7 @@ function finishToss(call, mine) {
     });
   } else {
     const youBat = Math.random() < 0.5;
-    const count = pickNumber(5);
+    const count = pickNumber(10);
     scoreLine.textContent = 'The computer won the toss';
     umpire.textContent = `${news} It chose to ${youBat ? 'bowl' : 'bat'} first, for ${plural(count, 'wicket')} each.`;
     choices(['Start'], () => startMatch(youBat, count));
